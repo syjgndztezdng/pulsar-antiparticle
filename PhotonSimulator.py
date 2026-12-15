@@ -152,11 +152,6 @@ class PhotonSimulator():
         if all(p.PDG in (22, -22) for p in self.Particles) and Cond:
             self.logger.debug("Using photon in magnetic field conversion")
             self.PMConversion = Cond
-            with np.load("./sqa_lookup_table.npz") as data:
-                chi_grid = data['chi']
-                table_values = data['values']
-
-            self.SQA_Intepolator = CubicSpline(np.log10(chi_grid), table_values, extrapolate=False)
 
             with np.load("epsilon_interpolation_data.npz") as data:
                 loaded_table = data["epsilon_table"]
@@ -571,8 +566,8 @@ class PhotonSimulator():
 
             Step = self.Step
 
-            if Q == 0:
-                Step *= 1e2
+            # if Q == 0:
+                # Step *= 1e2
 
             self.logger.debug(
                 "Particle: %s (M = %f [MeV/c2], Z = %d)",
@@ -872,11 +867,11 @@ class PhotonSimulator():
             cos_theta = np.clip(np.dot(V, B) / (np.linalg.norm(V) * B_abs), -1.0, 1.0)
             sin_theta = np.sqrt(1 - cos_theta ** 2)
         else:
-            return
+            return None, None
 
         threshold_energy = 2 * MASS_E_C2 / sin_theta
         if T < threshold_energy:
-            return # Реакция кинематически невозможна
+            return None, None# Реакция кинематически невозможна
 
         chi = (T / (2 * MASS_E_C2)) * (B_abs / B_crit) * sin_theta
 
@@ -892,6 +887,7 @@ class PhotonSimulator():
 
         chance = 1 - np.exp(-R * path)
         rnd = np.random.random()
+
 
         if rnd < chance:
             self.logger.debug("Pair Production")
@@ -940,9 +936,12 @@ class PhotonSimulator():
 
     @staticmethod
     def __sample_pair_momenta(T, V, B, epsilon):
+        
         MASS_E_C2 = Constants.me * Units.MeV
         
         b_axis = B / np.linalg.norm(B)
+
+        V = V / np.linalg.norm(V)
         
         cos_theta = np.clip(np.dot(V, b_axis), -1.0, 1.0)
         sin_theta = np.sqrt(1.0 - cos_theta**2)
